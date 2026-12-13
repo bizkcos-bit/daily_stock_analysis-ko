@@ -3434,7 +3434,10 @@ class StockAnalysisPipeline:
         if not stock_codes:
             logger.error("관심종목 목록이 설정되지 않았습니다. .env 파일에 STOCK_LIST 를 설정하세요")
             return []
-        
+
+        # 한국어판: 디스코드 '아침 한 장'에서 종목을 요청한 순서대로 보여 주려고 기억해 둔다
+        self._requested_stock_order = [str(c).strip().upper() for c in stock_codes]
+
         # unsupported 대상을 거르고 canonical identity 로 중복을 없앤다. 모두
         # prefetch/provider 호출 전에 일어나며, 구조화된 target 이 없는 예전 진입점은 기존 동작 유지.
         if analysis_targets is not None:
@@ -4205,9 +4208,23 @@ class StockAnalysisPipeline:
                             channel_error,
                         )
                     elif channel == NotificationChannel.DISCORD:
+                        # 한국어판: 기본은 휴대폰 한 화면짜리 '아침 한 장'. 긴 보고서는 reports/ 파일에만.
+                        # 예전처럼 전체 보고서를 보내려면 .env 에 DISCORD_BRIEFING_STYLE=full
+                        import os as _os
+                        if _os.getenv('DISCORD_BRIEFING_STYLE', 'card').strip().lower() == 'card':
+                            from src.config import get_config as _get_config
+                            from src.morning_card import send_morning_card
+
+                            _discord_send = lambda: send_morning_card(
+                                results,
+                                _get_config(),
+                                order=getattr(self, '_requested_stock_order', None),
+                            )
+                        else:
+                            _discord_send = lambda: self.notifier.send_to_discord(report)
                         channel_success, channel_error = _send_channel_safely(
                             channel.value,
-                            lambda: self.notifier.send_to_discord(report),
+                            _discord_send,
                         )
                         non_wechat_success = channel_success or non_wechat_success
                         _record_channel_result(

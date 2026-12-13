@@ -162,7 +162,7 @@ class DiscordSender:
         """
         payload = {
             'content': content,
-            'username': 'A股分析机器人',
+            'username': 'Brian의 아침 브리핑',
             'avatar_url': 'https://picsum.photos/200'
         }
 
@@ -175,6 +175,59 @@ class DiscordSender:
             channel_name="Webhook",
         )
     
+    def send_single_and_verify(self, content: str, *, timeout_seconds: Optional[float] = None) -> bool:
+        """
+        Webhook으로 메시지 한 건을 보내고, 디스코드가 채널에 실제로 저장했는지 다시 읽어 확인한다.
+
+        - 링크 미리보기 카드(embed)를 끄는 flags=4 를 붙여 휴대폰 한 화면에 들어오게 한다.
+        - 2000자를 넘거나 Webhook이 없으면 기존 나눠 보내기로 돌아간다.
+        """
+        webhook_url = self._discord_config['webhook_url']
+        content = strip_hidden_markdown_metadata(content).strip()
+        if not webhook_url or not content or len(content) > DISCORD_MAX_CONTENT_LENGTH:
+            return self.send_to_discord(content, timeout_seconds=timeout_seconds)
+
+        from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+
+        parts = urlsplit(webhook_url)
+        query = dict(parse_qsl(parts.query))
+        post_url = urlunsplit(parts._replace(query=urlencode({**query, 'wait': 'true'})))
+        payload = {
+            'content': content,
+            'username': 'Brian의 아침 브리핑',
+            'flags': 4,  # SUPPRESS_EMBEDS
+        }
+        timeout = timeout_seconds or 10
+        try:
+            resp = requests.post(post_url, json=payload, timeout=timeout, verify=self._webhook_verify_ssl)
+        except requests.exceptions.RequestException as e:
+            logger.error("Discord Webhook 요청 실패: %s", type(e).__name__)
+            return False
+        if resp.status_code != 200:
+            logger.error("Discord Webhook 발송 실패: HTTP %s %s", resp.status_code, resp.text[:300])
+            return False
+        message_id = (resp.json() or {}).get('id')
+        if not message_id:
+            logger.error("Discord Webhook 응답에 메시지 번호가 없어 도착을 확인하지 못함")
+            return False
+
+        thread_query = {k: v for k, v in query.items() if k == 'thread_id'}
+        get_url = urlunsplit(parts._replace(
+            path=parts.path.rstrip('/') + f'/messages/{message_id}',
+            query=urlencode(thread_query),
+        ))
+        try:
+            check = requests.get(get_url, timeout=timeout, verify=self._webhook_verify_ssl)
+        except requests.exceptions.RequestException as e:
+            logger.error("Discord 도착 확인 요청 실패: %s", type(e).__name__)
+            return False
+        if check.status_code == 200 and check.json().get('content') == content:
+            logger.info("Discord 도착 확인 완료: 메시지 번호 %s, 보낸 사람 '%s'",
+                        message_id, (check.json().get('author') or {}).get('username'))
+            return True
+        logger.error("Discord 도착 확인 실패: HTTP %s", check.status_code)
+        return False
+
     def _send_discord_bot(self, content: str, *, timeout_seconds: Optional[float] = None) -> bool:
         """
         Bot API로 Discord에 메시지 발송

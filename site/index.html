@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brian의 아침 브리핑</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Brian의 아침 브리핑</h1>
+    <p class="muted">공부용 참고 자료예요. 투자 판단과 그 결과의 책임은 본인에게 있습니다.</p>
+  </header>
+
+  <main>
+    <section id="card-section">
+      <h2>오늘의 종목 카드 <span id="card-date" class="muted"></span></h2>
+      <article id="card" class="card">불러오는 중…</article>
+    </section>
+
+    <section id="bt-section">
+      <h2>RS 점수 백테스트 성적표</h2>
+      <p id="bt-meta" class="muted"></p>
+      <div class="table-wrap"><table id="bt-table"></table></div>
+      <div id="bt-extra"></div>
+      <p id="bt-notes" class="note"></p>
+    </section>
+  </main>
+
+  <footer class="muted">데이터: Yahoo Finance 수정주가, 구글 뉴스 · 원작 ZhuLinsen/daily_stock_analysis (MIT)</footer>
+  <script src="app.js"></script>
+</body>
+</html>
