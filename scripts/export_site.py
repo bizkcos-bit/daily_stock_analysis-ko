@@ -4,6 +4,7 @@ Vercel에 올릴 정적 화면(site/)의 데이터 파일을 만든다.
 
 - reports/discord_card_*.md 중 가장 최근 것 → site/data/card.json
 - rs_backtest/results/summary_*.json 중 가장 최근 것 → site/data/backtest.json
+- rs_backtest/results/book_compare_*.json 중 가장 최근 것 → site/data/book_compare.json
 
 Vercel 에서는 Python 이 돌지 않으므로, 브리핑이나 백테스트를 다시 돌린 뒤
 이 스크립트를 실행하고 site/ 폴더를 commit·push 하면 화면이 갱신된다.
@@ -55,8 +56,14 @@ def main() -> None:
     check_no_secret(bt_text, bt_path.name)
     (OUT / "backtest.json").write_text(bt_text, encoding="utf-8")
 
+    bc_path = latest(ROOT / "rs_backtest" / "results", "book_compare_*.json")
+    bc_text = bc_path.read_text(encoding="utf-8")
+    check_no_secret(bc_text, bc_path.name)
+    (OUT / "book_compare.json").write_text(bc_text, encoding="utf-8")
+
     print(f"종목 카드: {card_path.name} → site/data/card.json")
     print(f"백테스트: {bt_path.name} → site/data/backtest.json")
+    print(f"책 전략 비교: {bc_path.name} → site/data/book_compare.json")
 
 
 if __name__ == "__main__":

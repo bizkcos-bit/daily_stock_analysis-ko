@@ -69,6 +69,34 @@ function renderBacktest(bt) {
     "실제로 그때 이 전략을 썼다면 성적이 이보다 낮았을 가능성이 커요." + dropped;
 }
 
+function renderBookCompare(bc) {
+  document.getElementById("bc-meta").textContent =
+    `기간 ${bc.period} · 같은 ${bc.universe_size}개 종목 · 수수료와 세금 왕복 ${bc.round_trip_cost_pct}% · ` +
+    `그날 종가까지 보고 다음 거래일 시가에 매매 · 금액 없이 %로만`;
+  const pct = (v, signed = true) => v == null ? "—" : `${signed && v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
+  const head = "<thead><tr><th>전략</th><th>총수익률</th><th>연평균</th><th>최대 낙폭</th>" +
+    "<th>승률</th><th>손익비</th><th>거래 횟수</th></tr></thead>";
+  const body = bc.rows.map(r => {
+    const bench = r.key === "bench";
+    const name = bench ? `<strong>${esc(r.name)}</strong>` : esc(r.name);
+    return `<tr${bench ? ' class="bench"' : ""}><td style="white-space:normal">${name}</td>
+      <td class="${cls(r["총수익률"])}">${pct(r["총수익률"])}</td>
+      <td class="${cls(r["연평균 수익률"])}">${pct(r["연평균 수익률"])}</td>
+      <td class="${cls(r["최대 낙폭"])}">${pct(r["최대 낙폭"])}</td>
+      <td>${pct(r["승률"], false)}</td>
+      <td>${r["손익비"] == null ? "—" : r["손익비"].toFixed(2)}</td>
+      <td>${r["거래 횟수"].toLocaleString("ko-KR")}회</td></tr>`;
+  }).join("");
+  document.getElementById("bc-table").innerHTML = head + `<tbody>${body}</tbody>`;
+  const list = (id, items) => { document.getElementById(id).innerHTML = items.map(x => `<li>${esc(x)}</li>`).join(""); };
+  list("bc-interp", bc.interpretations);
+  list("bc-common", bc.common_rules);
+  list("bc-caveats", [
+    `비교 대상 ${bc.universe_size}개는 '지금' 대형주예요. 10년 전에는 작았다가 크게 오른 종목이 미리 들어가 있어서(생존 편향), 모든 전략의 성적이 실제보다 좋게 나올 수 있어요.`,
+    ...bc.concentration,
+  ]);
+}
+
 async function load(path) {
   const res = await fetch(path, { cache: "no-store" });
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
@@ -77,6 +105,9 @@ async function load(path) {
 
 load("data/card.json").then(renderCard).catch(e => {
   document.getElementById("card").textContent = "종목 카드를 불러오지 못했어요. " + e.message;
+});
+load("data/book_compare.json").then(renderBookCompare).catch(e => {
+  document.getElementById("bc-meta").textContent = "비교표를 불러오지 못했어요. " + e.message;
 });
 load("data/backtest.json").then(renderBacktest).catch(e => {
   document.getElementById("bt-meta").textContent = "성적표를 불러오지 못했어요. " + e.message;
